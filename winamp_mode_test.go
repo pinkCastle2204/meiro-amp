@@ -126,14 +126,15 @@ func TestWinampModeDisabledLeavesMeiroUntouched(t *testing.T) {
 
 func scrollAndClick(t *testing.T, tt *ui.Tester, label string) {
 	t.Helper()
-	for range 8 {
+	for range 10 {
 		if err := tt.Click(label); err == nil {
 			return
 		}
-		if r, ok := tt.Find(label); ok && r.Y < 200 {
-			tt.Scroll(ui.Point{X: 500, Y: 400}, 0, 180)
+		// Positive DY scrolls the page down (content moves up); negative scrolls up.
+		if r, ok := tt.Find(label); ok && r.Y < 180 {
+			tt.Scroll(ui.Point{X: 500, Y: 400}, 0, -200)
 		} else {
-			tt.Scroll(ui.Point{X: 500, Y: 400}, 0, -180)
+			tt.Scroll(ui.Point{X: 500, Y: 400}, 0, 200)
 		}
 		tt.Frame()
 	}
