@@ -110,29 +110,34 @@ func TestWinampModeDisabledLeavesMeiroUntouched(t *testing.T) {
 	if !tt.HasText("DemoRetro") {
 		t.Fatal("expected local skin DemoRetro discovered in Winamp browser")
 	}
-	tt.Scroll(ui.Point{X: 500, Y: 400}, 0, -250)
-	tt.Frame()
-	if err := tt.Click("Inspect"); err != nil {
-		rect, ok := tt.Find("Inspect")
-		t.Fatalf("Click Inspect failed (%v): rect=%+v ok=%v", err, rect, ok)
-	}
+	scrollAndClick(t, tt, "Inspect")
 	if !tt.HasText("multi-window") {
 		t.Fatal("expected Inspect output showing skin compatibility")
 	}
-	if err := tt.Click("Apply"); err != nil {
-		t.Fatal(err)
-	}
+	scrollAndClick(t, tt, "Apply")
 	if filepath.Clean(a.settings.WinampSkin) != filepath.Clean(skinPath) {
 		t.Fatalf("expected skin applied via UI browser, got %q", a.settings.WinampSkin)
 	}
-	tt.Scroll(ui.Point{X: 500, Y: 400}, 0, 120)
-	tt.Frame()
-	if err := tt.Click("Restore default skin"); err != nil {
-		t.Fatal(err)
-	}
+	scrollAndClick(t, tt, "Restore default skin")
 	if a.settings.WinampSkin != "" {
 		t.Fatalf("expected Restore default skin to clear WinampSkin, got %q", a.settings.WinampSkin)
 	}
+}
+
+func scrollAndClick(t *testing.T, tt *ui.Tester, label string) {
+	t.Helper()
+	for range 8 {
+		if err := tt.Click(label); err == nil {
+			return
+		}
+		if r, ok := tt.Find(label); ok && r.Y < 200 {
+			tt.Scroll(ui.Point{X: 500, Y: 400}, 0, 180)
+		} else {
+			tt.Scroll(ui.Point{X: 500, Y: 400}, 0, -180)
+		}
+		tt.Frame()
+	}
+	mustClick(t, tt, label)
 }
 
 func mustClick(t *testing.T, tt *ui.Tester, label string) {
