@@ -60,6 +60,7 @@ type Player struct {
 	rangedHTTP bool
 
 	audio *sharedAudio
+	vis   pcmTap
 }
 
 type Option func(*Player)
@@ -185,27 +186,31 @@ func (p *Player) Resume() {
 
 func (p *Player) Pause() {
 	p.mu.Lock()
-	defer p.mu.Unlock()
 	if s := p.session; s != nil && !s.paused {
 		s.paused = true
 		s.out.Pause()
 	}
+	p.mu.Unlock()
+	p.vis.clear()
 }
 
 func (p *Player) Toggle() {
 	p.mu.Lock()
-	defer p.mu.Unlock()
 	s := p.session
 	if s == nil {
+		p.mu.Unlock()
 		return
 	}
 	if s.paused {
 		s.paused = false
 		s.out.Play()
+		p.mu.Unlock()
 		return
 	}
 	s.paused = true
 	s.out.Pause()
+	p.mu.Unlock()
+	p.vis.clear()
 }
 
 func (p *Player) Seek(at time.Duration) {
@@ -519,6 +524,7 @@ func (p *Player) decode(ctx context.Context, ffmpeg, url string, at time.Duratio
 	}
 	s.fade = newFadeReader(newEQReader(pipe, s.eq), func() *session { return p.upcoming(s) })
 	s.source = newCountingReader(s.fade, func() io.Reader { return p.handoff(s) })
+	s.source.tap = &p.vis
 	go p.reap(s)
 	return s, nil
 }
@@ -666,6 +672,7 @@ func (p *Player) stop() {
 	}
 	_ = s.pipe.Close()
 	s.out.PauseAndStopReading()
+	p.vis.clear()
 }
 
 func (s *session) discard() {
@@ -817,6 +824,7 @@ type session struct {
 
 type countingReader struct {
 	reader   io.Reader
+	tap      *pcmTap
 	read     atomic.Int64
 	eof      atomic.Bool
 	finished chan struct{}
@@ -835,6 +843,9 @@ func (c *countingReader) Read(p []byte) (int, error) {
 	}
 	n, err := c.reader.Read(p)
 	c.read.Add(int64(n))
+	if n > 0 && c.tap != nil {
+		c.tap.writeBytes(p[:n])
+	}
 	if err != nil {
 		if errors.Is(err, io.EOF) {
 			c.eof.Store(true)

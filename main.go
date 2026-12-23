@@ -94,6 +94,7 @@ func main() {
 			Height:         760,
 			MinWidth:       860,
 			MinHeight:      560,
+			Hidden:         a.settings.WinampMode,
 			StateKey:       "meiro",
 			TitleBarStyle:  mygo.TitleBarHidden,
 			TitleBarHeight: titleBarHeight(runtime.GOOS),
@@ -108,6 +109,9 @@ func main() {
 			a.media = session
 		}
 		a.setupDesktop()
+		if a.settings.WinampMode {
+			a.enterWinampMode()
+		}
 		a.desktop.win.OnHide(a.releaseArtwork)
 		a.desktop.win.OnMinimize(a.releaseArtwork)
 		a.syncSystemMedia()
@@ -322,6 +326,11 @@ func (a *app) shutdown() {
 		a.scrobble.outbox.Wait()
 		a.scrobble.lb.outbox.Wait()
 		a.scrobble.credits.Wait()
+		a.closeWinampWindows()
+		if a.winamp.skin != nil {
+			a.winamp.skin.releaseAll()
+			a.winamp.skin = nil
+		}
 		a.desktop.close()
 		if a.discord != nil {
 			a.discord.Close()

@@ -371,7 +371,13 @@ func (a *app) setupDesktop() {
 		mygo.ClearNotifications()
 	}
 	mygo.App.OnSecondInstance(func(_ []string, _ string) {
-		a.update(a.desktop.bringToFront)
+		a.update(func() {
+			if a.settings.WinampMode {
+				a.bringWinampToFront()
+				return
+			}
+			a.desktop.bringToFront()
+		})
 	})
 	mygo.App.OnOpenURL(func(raw string) {
 		if target, ok := parseAppURL(raw); ok {
@@ -379,11 +385,23 @@ func (a *app) setupDesktop() {
 		}
 	})
 	mygo.App.OnNotificationClick(func(string) {
-		a.update(a.desktop.bringToFront)
+		a.update(func() {
+			if a.settings.WinampMode {
+				a.bringWinampToFront()
+				return
+			}
+			a.desktop.bringToFront()
+		})
 	})
 	mygo.Power.OnSuspend(func() { a.update(a.onSuspend) })
 	mygo.Power.OnResume(func() { a.update(a.onResume) })
 	mygo.App.OnActivate(func(visible bool) {
+		if a.settings.WinampMode {
+			if !visible {
+				a.update(a.bringWinampToFront)
+			}
+			return
+		}
 		if !visible || !a.desktop.win.IsVisible() {
 			a.update(a.desktop.bringToFront)
 		}

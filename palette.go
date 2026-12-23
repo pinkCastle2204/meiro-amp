@@ -27,10 +27,20 @@ func (a *app) commandPalette() {
 			}
 			items = append(items, item)
 		}
+		winampTitle := "Switch to Winamp Classic mode"
+		if a.settings.WinampMode {
+			winampTitle = "Switch to normal Meiro UI"
+		}
+		items = append(items, command.Item{ID: "winamp:toggle", Title: winampTitle, Detail: "Appearance", Keywords: "winamp classic skin"})
 		return items
 	}, nil, a.t.keyboard)
 	a.palette.Label, a.palette.Placeholder = "Commands", "Type a command"
 	command.Palette(a.palette, items, func(id string) {
+		if id == "winamp:toggle" {
+			a.setWinampMode(!a.settings.WinampMode)
+			a.sync()
+			return
+		}
 		a.perform(keymap.Action(id))
 		a.sync()
 	})

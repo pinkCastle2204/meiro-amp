@@ -152,6 +152,7 @@ type app struct {
 	aiFilter   aiFilterState
 	nowPlaying nowPlayingState
 	notch      notchState
+	winamp     winampState
 
 	historyPath         string
 	blockedVersion      *ui.Signal[uint64] // counts blocked-artist changes, so the rows are built again
@@ -219,6 +220,7 @@ func newApp() *app {
 	}
 	a.menu = newItemMenu()
 	a.notch = newNotchState()
+	a.winamp = newWinampState()
 	a.blockedVersion = ui.NewSignal(uint64(0))
 	a.history = ui.NewSignalFunc[[]history.Entry](nil, nil)
 	a.historyRev = ui.NewSignal(0)

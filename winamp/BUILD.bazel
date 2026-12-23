@@ -1,0 +1,32 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "winamp",
+    srcs = [
+        "archive.go",
+        "bmp.go",
+        "config.go",
+        "defaultskin.go",
+        "discover.go",
+        "layout.go",
+        "limits.go",
+        "skin.go",
+        "vis.go",
+    ],
+    importpath = "github.com/elianiva/meiro/winamp",
+    visibility = ["//visibility:public"],
+    deps = ["@org_golang_x_image//bmp"],
+)
+
+go_test(
+    name = "winamp_test",
+    srcs = [
+        "archive_test.go",
+        "bmp_test.go",
+        "runtime_test.go",
+        "skin_test.go",
+        "vis_test.go",
+    ],
+    embed = [":winamp"],
+    deps = ["@net_pgregory_rapid//:rapid"],
+)

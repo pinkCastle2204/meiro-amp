@@ -3,6 +3,7 @@ package settings
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -98,4 +99,37 @@ func TestClampZoomStaysInRangeAndIsMonotone(t *testing.T) {
 		gotA, gotB := ClampZoom(a), ClampZoom(b)
 		expect(t, gotA == min(max(a, MinZoom), MaxZoom) && gotB == min(max(b, MinZoom), MaxZoom) && gotA >= MinZoom && gotB <= MaxZoom && gotA <= gotB && ClampZoom(0) == DefaultZoom, "ClampZoom(%d)=%d, ClampZoom(%d)=%d, zero=%d", a, gotA, b, gotB, ClampZoom(0))
 	})
+}
+
+func TestClampWinampScaleSnapsToStepAndIsMonotone(t *testing.T) {
+	expect(t, ClampWinampScale(0) == DefaultWinampScale, "ClampWinampScale(0)=%v", ClampWinampScale(0))
+	expect(t, ClampWinampScale(math.NaN()) == DefaultWinampScale, "ClampWinampScale(NaN)=%v", ClampWinampScale(math.NaN()))
+	expect(t, ClampWinampScale(math.Inf(1)) == DefaultWinampScale, "ClampWinampScale(+Inf)=%v", ClampWinampScale(math.Inf(1)))
+
+	rapid.Check(t, func(t *rapid.T) {
+		a := rapid.Float64Range(0.01, 5.0).Draw(t, "a")
+		b := rapid.Float64Range(0.01, 5.0).Draw(t, "b")
+		lo, hi := min(a, b), max(a, b)
+		gotLo, gotHi := ClampWinampScale(lo), ClampWinampScale(hi)
+		steps := math.Round((gotLo - MinWinampScale) / WinampScaleStep)
+		snapped := MinWinampScale + steps*WinampScaleStep
+		expect(t, gotLo >= MinWinampScale && gotLo <= MaxWinampScale, "out of range: %v", gotLo)
+		expect(t, math.Abs(gotLo-snapped) < 1e-9, "not snapped to 0.05 step: %v", gotLo)
+		expect(t, ClampWinampScale(gotLo) == gotLo, "not idempotent: %v", gotLo)
+		expect(t, gotLo <= gotHi, "not monotone: %v > %v", gotLo, gotHi)
+	})
+
+	for _, tc := range []struct {
+		raw  string
+		want float64
+	}{
+		{`{"winampScale": 1}`, 1.0},
+		{`{"winampScale": 2}`, 2.0},
+		{`{"winampScale": 1.37}`, 1.35},
+		{`{"winampScale": -2}`, 1.0},
+		{`{"winampScale": 9}`, 2.0},
+	} {
+		got, err := Parse([]byte(tc.raw))
+		expect(t, err == nil && got.WinampScale == tc.want, "Parse(%s) scale=%v err=%v want=%v", tc.raw, got.WinampScale, err, tc.want)
+	}
 }

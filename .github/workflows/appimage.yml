@@ -1,0 +1,128 @@
+name: AppImage
+
+on:
+  push:
+    branches: ["master"]
+  workflow_dispatch:
+
+concurrency:
+  group: appimage-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  appimage:
+    name: Build Linux AppImage (amd64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-cache: true
+          disk-cache: ${{ github.job }}
+          external-cache: true
+          repository-cache: true
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/cache@v6
+        id: ffmpeg-cache
+        with:
+          path: resources/linux-amd64
+          key: ffmpeg-linux-amd64-${{ hashFiles('scripts/build-ffmpeg.sh') }}
+
+      - name: Build static ffmpeg in Alpine
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src alpine:3.22 sh -euc '
+            apk add --no-cache bash build-base curl nasm openssl-dev openssl-libs-static pkgconf tar xz
+            scripts/build-ffmpeg.sh linux-amd64
+            chown -R '"$(id -u):$(id -g)"' resources'
+
+      - name: Build Meiro Linux bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ytdlp_version="$(gh api repos/yt-dlp/yt-dlp/releases/latest --jq .tag_name)"
+          test -n "$ytdlp_version"
+          YT_DLP_VERSION="$ytdlp_version" bazel run //:dist -- --out dist linux-amd64
+
+      - name: Package AppImage
+        id: pkg
+        run: |
+          version="$(jq -r .version mygo.json)"
+          test -n "$version"
+          archive="$(find dist/linux-amd64 -maxdepth 1 -type f -name '*.tar.gz' -print -quit)"
+          test -n "$archive"
+          test -f dist/linux-amd64/meiro.desktop
+          test -f dist/linux-amd64/meiro.png
+
+          curl --fail --location --silent --show-error \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage \
+            --output "$RUNNER_TEMP/appimagetool"
+          chmod +x "$RUNNER_TEMP/appimagetool"
+
+          work="$(mktemp -d)"
+          appdir="$work/Meiro.AppDir"
+          mkdir -p "$appdir/usr/bin" artifacts
+          tar -xzf "$archive" -C "$appdir/usr/bin"
+          cp dist/linux-amd64/meiro.desktop "$appdir/meiro.desktop"
+          cp dist/linux-amd64/meiro.png "$appdir/meiro.png"
+          sed -i 's/^Exec=.*/Exec=AppRun/' "$appdir/meiro.desktop"
+          cat > "$appdir/AppRun" <<'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/bin/meiro" "$@"
+          EOF
+          chmod +x "$appdir/AppRun"
+
+          out="artifacts/Meiro-${version}-linux-amd64.AppImage"
+          APPIMAGETOOL_APP_NAME=Meiro VERSION="$version" ARCH=x86_64 \
+            "$RUNNER_TEMP/appimagetool" --appimage-extract-and-run --no-appstream \
+              "$appdir" "$out"
+          chmod +x "$out"
+
+          # Verify AppImage extracts cleanly and contains executable binaries.
+          abs_out="$PWD/$out"
+          check_dir="$work/extract"
+          mkdir -p "$check_dir"
+          (cd "$check_dir" && "$abs_out" --appimage-extract >/dev/null)
+          test -x "$check_dir/squashfs-root/AppRun"
+          test -x "$check_dir/squashfs-root/usr/bin/meiro"
+
+          (cd artifacts && sha256sum "Meiro-${version}-linux-amd64.AppImage" > SHA256SUMS.txt)
+          ls -lh artifacts
+          {
+            echo "version=$version"
+            echo "file=Meiro-${version}-linux-amd64.AppImage"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: meiro-linux-amd64-appimage
+          path: artifacts/*
+          if-no-files-found: error
+
+      - name: Publish AppImage to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.pkg.outputs.version }}
+          APPIMAGE_FILE: ${{ steps.pkg.outputs.file }}
+        run: |
+          tag="appimage-latest"
+          short_sha="$(git rev-parse --short HEAD)"
+          title="Meiro ${VERSION} Linux AppImage (${short_sha})"
+          notes="Automated Linux x86_64 AppImage build from commit \`${GITHUB_SHA}\`."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${tag}" \
+              -f sha="${GITHUB_SHA}" -F force=true >/dev/null
+            gh release edit "$tag" --title "$title" --notes "$notes"
+            gh release upload "$tag" "artifacts/${APPIMAGE_FILE}" artifacts/SHA256SUMS.txt --clobber
+          else
+            gh release create "$tag" "artifacts/${APPIMAGE_FILE}" artifacts/SHA256SUMS.txt \
+              --target "${GITHUB_SHA}" --title "$title" --notes "$notes"
+          fi

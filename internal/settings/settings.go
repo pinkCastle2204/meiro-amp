@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"maps"
+	"math"
 	"os"
 	"runtime"
 	"slices"
@@ -22,56 +23,78 @@ import (
 )
 
 type Settings struct {
-	MCPControl         bool              `json:"mcpControl,omitempty"`
-	Seed               string            `json:"seed"`
-	Mode               string            `json:"mode"`
-	Style              int               `json:"style"`
-	Dynamic            bool              `json:"dynamic"`
-	Matugen            bool              `json:"matugen,omitempty"`
-	RailExpanded       bool              `json:"railExpanded"`
-	Zoom               int               `json:"zoom,omitempty"`
-	Volume             float64           `json:"volume"`
-	LogVolume          bool              `json:"logVolume,omitempty"`
-	AutoPlay           bool              `json:"autoPlay"`
-	AutoSkipDisliked   bool              `json:"autoSkipDisliked,omitempty"`
-	AccountAudio       bool              `json:"accountAudio,omitempty"`
-	PremiumOffered     bool              `json:"premiumOffered,omitempty"`
-	ExcludeAIGenerated bool              `json:"excludeAIGenerated,omitempty"`
-	BlockedArtists     []BlockedArtist   `json:"blockedArtists,omitempty"`
-	NormalizeLoudness  bool              `json:"normalizeLoudness"`
-	CacheSongs         int               `json:"cacheSongs"`
-	CacheDirectory     string            `json:"cacheDirectory,omitempty"`
-	Recent             []string          `json:"recent,omitempty"`
-	Channel            string            `json:"channel,omitempty"`
-	AccountIndex       int               `json:"accountIndex,omitempty"`
-	AccountEmail       string            `json:"accountEmail,omitempty"`
-	SignInSource       string            `json:"signInSource,omitempty"`
-	StaticLyrics       bool              `json:"staticLyrics,omitempty"`
-	NotifyTrack        bool              `json:"notifyTrack"`
-	GlobalShortcut     bool              `json:"globalShortcut"`
-	ShowTray           bool              `json:"showTray"`
-	ShowNotch          bool              `json:"showNotch"`
-	TrayMark           TrayMark          `json:"trayMark"`
-	DiscordPresence    bool              `json:"discordPresence,omitempty"`
-	CloseToTray        *bool             `json:"closeToTray,omitempty"`
-	OpenAtLogin        bool              `json:"openAtLogin"`
-	WavyProgress       bool              `json:"wavyProgress"` // off draws a flat progress bar
-	LastFMUser         string            `json:"lastfmUser,omitempty"`
-	LastFMPaused       bool              `json:"lastfmPaused,omitempty"`
-	ListenBrainzUser   string            `json:"listenbrainzUser,omitempty"`
-	ListenBrainzURL    string            `json:"listenbrainzUrl,omitempty"` // API root; empty is listenbrainz.org
-	ListenBrainzPaused bool              `json:"listenbrainzPaused,omitempty"`
-	Shortcuts          map[string]string `json:"shortcuts,omitempty"`
-	EQOn               bool              `json:"eqOn"`
-	EQBands            []float64         `json:"eqBands,omitempty"`
-	Crossfade          bool              `json:"crossfade,omitempty"`
-	CrossfadeSeconds   int               `json:"crossfadeSeconds,omitempty"`
-	PodcastSpeed       float64           `json:"podcastSpeed,omitempty"`
-	MusicSpeed         float64           `json:"musicSpeed,omitempty"`
-	UsagePing          *bool             `json:"usagePing,omitempty"`
-	UsagePingDetails   bool              `json:"usagePingDetails,omitempty"`
-	UsagePingSent      bool              `json:"usagePingSent,omitempty"`
-	CrashReports       bool              `json:"crashReports,omitempty"`
+	MCPControl          bool              `json:"mcpControl,omitempty"`
+	Seed                string            `json:"seed"`
+	Mode                string            `json:"mode"`
+	Style               int               `json:"style"`
+	Dynamic             bool              `json:"dynamic"`
+	Matugen             bool              `json:"matugen,omitempty"`
+	RailExpanded        bool              `json:"railExpanded"`
+	Zoom                int               `json:"zoom,omitempty"`
+	Volume              float64           `json:"volume"`
+	LogVolume           bool              `json:"logVolume,omitempty"`
+	AutoPlay            bool              `json:"autoPlay"`
+	AutoSkipDisliked    bool              `json:"autoSkipDisliked,omitempty"`
+	AccountAudio        bool              `json:"accountAudio,omitempty"`
+	PremiumOffered      bool              `json:"premiumOffered,omitempty"`
+	ExcludeAIGenerated  bool              `json:"excludeAIGenerated,omitempty"`
+	BlockedArtists      []BlockedArtist   `json:"blockedArtists,omitempty"`
+	NormalizeLoudness   bool              `json:"normalizeLoudness"`
+	CacheSongs          int               `json:"cacheSongs"`
+	CacheDirectory      string            `json:"cacheDirectory,omitempty"`
+	Recent              []string          `json:"recent,omitempty"`
+	Channel             string            `json:"channel,omitempty"`
+	AccountIndex        int               `json:"accountIndex,omitempty"`
+	AccountEmail        string            `json:"accountEmail,omitempty"`
+	SignInSource        string            `json:"signInSource,omitempty"`
+	StaticLyrics        bool              `json:"staticLyrics,omitempty"`
+	NotifyTrack         bool              `json:"notifyTrack"`
+	GlobalShortcut      bool              `json:"globalShortcut"`
+	ShowTray            bool              `json:"showTray"`
+	ShowNotch           bool              `json:"showNotch"`
+	TrayMark            TrayMark          `json:"trayMark"`
+	DiscordPresence     bool              `json:"discordPresence,omitempty"`
+	CloseToTray         *bool             `json:"closeToTray,omitempty"`
+	OpenAtLogin         bool              `json:"openAtLogin"`
+	WavyProgress        bool              `json:"wavyProgress"` // off draws a flat progress bar
+	LastFMUser          string            `json:"lastfmUser,omitempty"`
+	LastFMPaused        bool              `json:"lastfmPaused,omitempty"`
+	ListenBrainzUser    string            `json:"listenbrainzUser,omitempty"`
+	ListenBrainzURL     string            `json:"listenbrainzUrl,omitempty"` // API root; empty is listenbrainz.org
+	ListenBrainzPaused  bool              `json:"listenbrainzPaused,omitempty"`
+	Shortcuts           map[string]string `json:"shortcuts,omitempty"`
+	EQOn                bool              `json:"eqOn"`
+	EQBands             []float64         `json:"eqBands,omitempty"`
+	Crossfade           bool              `json:"crossfade,omitempty"`
+	CrossfadeSeconds    int               `json:"crossfadeSeconds,omitempty"`
+	PodcastSpeed        float64           `json:"podcastSpeed,omitempty"`
+	MusicSpeed          float64           `json:"musicSpeed,omitempty"`
+	UsagePing           *bool             `json:"usagePing,omitempty"`
+	UsagePingDetails    bool              `json:"usagePingDetails,omitempty"`
+	UsagePingSent       bool              `json:"usagePingSent,omitempty"`
+	CrashReports        bool              `json:"crashReports,omitempty"`
+	WinampMode          bool              `json:"winampMode,omitempty"`
+	WinampSkin          string            `json:"winampSkin,omitempty"`
+	WinampSkinDir       string            `json:"winampSkinDir,omitempty"`
+	WinampScale         float64           `json:"winampScale,omitempty"`
+	WinampUnifiedWindow bool              `json:"winampUnifiedWindow,omitempty"`
+	WinampVisMode       string            `json:"winampVisMode,omitempty"`
+	WinampShowPlaylist  bool              `json:"winampShowPlaylist"`
+	WinampShowEQ        bool              `json:"winampShowEQ"`
+	WinampShade         bool              `json:"winampShade,omitempty"`
+	WinampEQShade       bool              `json:"winampEqShade,omitempty"`
+	WinampPLShade       bool              `json:"winampPlShade,omitempty"`
+	WinampMainPos       *WinampWindowRect `json:"winampMainPos,omitempty"`
+	WinampPlaylistRect  *WinampWindowRect `json:"winampPlaylistRect,omitempty"`
+	WinampEQPos         *WinampWindowRect `json:"winampEqPos,omitempty"`
+}
+
+// WinampWindowRect persists the geometry of a Winamp Classic window.
+type WinampWindowRect struct {
+	X      int `json:"x"`
+	Y      int `json:"y"`
+	Width  int `json:"width,omitempty"`
+	Height int `json:"height,omitempty"`
 }
 
 // BlockedArtist is an artist whose songs Meiro does not play. The name is only
@@ -97,6 +120,7 @@ func Defaults() Settings {
 	return Settings{
 		Seed: "#6750a4", Mode: "system", Volume: 70, AutoPlay: true, CacheSongs: audio.DefaultLimit, NotifyTrack: runtime.GOOS != "darwin", ShowTray: runtime.GOOS != "darwin", TrayMark: TrayMarkWordmark,
 		Zoom: DefaultZoom, ShowNotch: true, CrossfadeSeconds: DefaultCrossfade, WavyProgress: true,
+		WinampShowPlaylist: true, WinampShowEQ: true,
 	}
 }
 
@@ -127,11 +151,40 @@ func ClampZoom(percent int) int {
 	return min(max(percent, MinZoom), MaxZoom)
 }
 
+const (
+	MinWinampScale     = 1.0
+	MaxWinampScale     = 2.0
+	WinampScaleStep    = 0.05
+	DefaultWinampScale = 1.0
+)
+
+// ClampWinampScale snaps saved or unset Winamp scales to 0.05 increments in [1.0, 2.0].
+func ClampWinampScale(scale float64) float64 {
+	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale == 0 {
+		return DefaultWinampScale
+	}
+	clamped := min(max(scale, MinWinampScale), MaxWinampScale)
+	steps := math.Round((clamped - MinWinampScale) / WinampScaleStep)
+	snapped := math.Round((MinWinampScale+steps*WinampScaleStep)*100) / 100
+	return min(max(snapped, MinWinampScale), MaxWinampScale)
+}
+
+func cloneWinampRect(r *WinampWindowRect) *WinampWindowRect {
+	if r == nil {
+		return nil
+	}
+	copyRect := *r
+	return &copyRect
+}
+
 func (s *Settings) clone() Settings {
 	c := *s
 	c.Recent = slices.Clone(s.Recent)
 	c.Shortcuts = maps.Clone(s.Shortcuts)
 	c.BlockedArtists = slices.Clone(s.BlockedArtists)
+	c.WinampMainPos = cloneWinampRect(s.WinampMainPos)
+	c.WinampPlaylistRect = cloneWinampRect(s.WinampPlaylistRect)
+	c.WinampEQPos = cloneWinampRect(s.WinampEQPos)
 	return c
 }
 
@@ -234,6 +287,9 @@ func Parse(data []byte) (Settings, error) {
 		read.TrayMark = defaults.TrayMark
 	}
 	read.Zoom = ClampZoom(read.Zoom)
+	if read.WinampScale != 0 {
+		read.WinampScale = ClampWinampScale(read.WinampScale)
+	}
 	macOSPresentsPlaybackItself := runtime.GOOS == "darwin"
 	if macOSPresentsPlaybackItself {
 		read.NotifyTrack, read.ShowTray = false, false

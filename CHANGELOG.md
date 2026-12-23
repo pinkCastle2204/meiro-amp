@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Winamp Classic mode.** Switch to classic Winamp 2.x main player, playlist editor, and 10-band equalizer windows with genuine `.wsz` skin support from Settings → Winamp Classic or the command palette.
+- **Fractional Winamp UI scaling.** Adjust Winamp Classic scaling smoothly from `1.00×` to `2.00×` in `0.05×` increments.
+- **Unified Winamp window mode.** Switch between traditional floating Winamp windows and a single unified window holding the main player, equalizer, and playlist together.
+- **Audio-reactive Winamp visualizer.** Live spectrum analyzer, oscilloscope waveform, and stereo VU meter modes driven directly by decoded PCM audio.
+
 ## [0.9.7] - 2026-12-22
 
 ### Changed
